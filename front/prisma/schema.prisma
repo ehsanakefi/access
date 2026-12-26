@@ -1,0 +1,49 @@
+datasource db {
+  provider = "sqlite"
+  url      = "file:./dev.db"
+}
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+// ۱. جدول کاربران/پرسنل
+model User {
+  id           Int          @id @default(autoincrement())
+  fullName     String
+  unit         String
+  post         String
+  active       Boolean      @default(true)
+  roleMatrices RoleMatrix[]
+}
+
+// ۲. جدول سامانه‌ها
+model System {
+  id           Int          @id @default(autoincrement())
+  name         String       @unique
+  dataOwner    String?
+  roles        SystemRole[]
+}
+
+// ۳. جدول نقش‌های هر سامانه
+model SystemRole {
+  id           Int          @id @default(autoincrement())
+  name         String
+  systemId     Int
+  system       System       @relation(fields: [systemId], references: [id], onDelete: Cascade)
+  accessLevel  String       @default("")
+  roleMatrices RoleMatrix[]
+
+  @@unique([name, systemId])
+}
+
+// ۴. جدول ماتریس دسترسی
+model RoleMatrix {
+  id           Int        @id @default(autoincrement())
+  userId       Int
+  user         User       @relation(fields: [userId], references: [id], onDelete: Cascade)
+  systemRoleId Int
+  systemRole   SystemRole @relation(fields: [systemRoleId], references: [id], onDelete: Cascade)
+  accessLevel  String
+  createdAt    DateTime   @default(now())
+}
