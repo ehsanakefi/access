@@ -50,12 +50,12 @@ export async function POST(req: Request) {
           const post = String(row["پست سازمانی"] || "").trim();
           const systemName = String(row["سامانه"] || "").trim();
           const roleName = String(
-            row["نقش سامانه"] || row["نقش سازمانی"] || "",
+            row["نقش سامانه"] || row["نقش سیستمی (Role)"] || "",
           ).trim();
           const owner = String(
             row["مالک داده (تأییدکننده)"] || row["مالک داده"] || "",
           ).trim();
-          const access = String(row["سطح دسترسی"] || "").trim();
+          const access = String(row["تفکیک دسترسی (مجوزها)"] || "").trim();
 
           const activeRaw = String(
             row["فعال / غیر فعال"] || row["وضعیت"] || "فعال",

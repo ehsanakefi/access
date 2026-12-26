@@ -42,34 +42,52 @@ export default function DashboardPage() {
 
   const totalPages = Math.ceil(totalRecords / pageSize);
 
-  const fetchRecords = useCallback(async (page: number, size: number) => {
-    try {
-      setLoading(true);
+  const fetchRecords = useCallback(
+    async (
+      page: number,
+      size: number,
+      query: string,
+      selectedSystem: string,
+    ) => {
+      try {
+        setLoading(true);
 
-      const response = await fetch(
-        `/api/records?page=${page}&pageSize=${size}`,
-      );
+        const params = new URLSearchParams({
+          page: String(page),
+          pageSize: String(size),
+        });
 
-      const result = (await response.json()) as RecordsApiResponse;
+        if (query.trim()) {
+          params.set("search", query.trim());
+        }
 
-      if (!response.ok || !result.success) {
-        throw new Error(result.error || "خطا در دریافت رکوردها");
+        if (selectedSystem !== "all") {
+          params.set("system", selectedSystem);
+        }
+
+        const response = await fetch(`/api/records?${params.toString()}`);
+        const result = await response.json();
+
+        if (!response.ok || !result.success) {
+          throw new Error(result.error || "خطا در دریافت رکوردها");
+        }
+
+        setRecords(result.data ?? []);
+        setTotalRecords(result.pagination?.total ?? 0);
+      } catch (error) {
+        console.error("خطا در دریافت رکوردها:", error);
+        setRecords([]);
+        setTotalRecords(0);
+      } finally {
+        setLoading(false);
       }
-
-      setRecords(Array.isArray(result.data) ? result.data : []);
-      setTotalRecords(result.pagination?.total ?? 0);
-    } catch (error) {
-      console.error("خطا در دریافت رکوردها:", error);
-      setRecords([]);
-      setTotalRecords(0);
-    } finally {
-      setLoading(false);
-    }
-  }, []);
+    },
+    [],
+  );
 
   useEffect(() => {
-    void fetchRecords(currentPage, pageSize);
-  }, [currentPage, pageSize, fetchRecords]);
+    void fetchRecords(currentPage, pageSize, search, systemFilter);
+  }, [currentPage, pageSize, search, systemFilter, fetchRecords]);
 
   // این فیلتر فقط روی رکوردهای صفحهٔ دریافت‌شده از سرور اعمال می‌شود.
   const filteredRecords = useMemo(() => {
@@ -122,7 +140,7 @@ export default function DashboardPage() {
       if (records.length === 1 && currentPage > 1) {
         setCurrentPage((page) => page - 1);
       } else {
-        await fetchRecords(currentPage, pageSize);
+        await fetchRecords(currentPage, pageSize, search, systemFilter);
       }
     } catch (error) {
       console.error("خطا در حذف رکورد:", error);
@@ -131,7 +149,7 @@ export default function DashboardPage() {
   };
 
   const refreshRecords = () => {
-    void fetchRecords(currentPage, pageSize);
+    void fetchRecords(currentPage, pageSize, search, systemFilter);
   };
 
   return (
@@ -231,7 +249,7 @@ export default function DashboardPage() {
         ) : (
           <>
             <DataTable
-              records={filteredRecords}
+              records={records}
               rowOffset={(currentPage - 1) * pageSize}
               onViewDetail={setSelectedAccess}
               onEdit={(record) => {
