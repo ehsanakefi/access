@@ -166,8 +166,8 @@ export async function POST(req: Request) {
         }
       },
       {
-        maxWait: 15_000,
-        timeout: 90_000,
+        maxWait: 25_000,
+        timeout: 180_000,
       },
     );
 
