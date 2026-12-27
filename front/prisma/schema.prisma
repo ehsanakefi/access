@@ -19,10 +19,20 @@ model User {
 
 // ۲. جدول سامانه‌ها
 model System {
-  id           Int          @id @default(autoincrement())
-  name         String       @unique
-  dataOwner    String?
-  roles        SystemRole[]
+  id          Int                @id @default(autoincrement())
+  name        String             @unique
+  dataOwner   String?
+  roles       SystemRole[]
+  permissions SystemPermission[] // اضافه شدن لیست دسترسی‌های مجاز این سامانه
+}
+// جدول دسترسی‌های ثبت‌شده برای هر سامانه
+model SystemPermission {
+  id       Int     @id @default(autoincrement())
+  systemId Int
+  title    String  // متن کامل دسترسی، مثلا: "گروه بندي فرمها ◄ وارده ◄ چاپ مدرک اسکن شده"
+  system   System  @relation(fields: [systemId], references: [id], onDelete: Cascade)
+
+  @@unique([systemId, title])
 }
 
 // ۳. جدول نقش‌های هر سامانه

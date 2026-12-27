@@ -39,7 +39,7 @@ export async function POST(req: Request) {
 
     await prisma.$transaction(
       async (tx) => {
-        // کاربر پایه برای حالت «دسترسی سامانه» فقط یک‌بار ساخته می‌شود
+        // کاربر پایه برای حالت «دسترسی سامانه» فقط یک‌بار بررسی/ساخته می‌شود
         let systemUser = await tx.user.findFirst({
           where: { fullName: SYSTEM_USER_NAME },
         });
@@ -71,32 +71,54 @@ export async function POST(req: Request) {
             continue;
           }
 
-          // ۱. مدیریت سامانه
+          // ۱. ابتدا مدیریت سامانه (تا شیء system و system.id ایجاد و در دسترس باشد)
+          const targetSystemName = systemName || "سامانه عمومی";
           const system = await tx.system.upsert({
-            where: { name: systemName || "سامانه عمومی" },
+            where: { name: targetSystemName },
             update: { ...(owner ? { dataOwner: owner } : {}) },
             create: {
-              name: systemName || "سامانه عمومی",
+              name: targetSystemName,
               dataOwner: owner || null,
             },
           });
 
-          // ۲. مدیریت نقش سامانه
+          // ۲. ذخیره مجوز متنی در SystemPermission (برای چیپ‌های انتخاب سریع در مودال)
+          if (access) {
+            await tx.systemPermission.upsert({
+              where: {
+                systemId_title: {
+                  systemId: system.id,
+                  title: access,
+                },
+              },
+              update: {},
+              create: {
+                systemId: system.id,
+                title: access,
+              },
+            });
+          }
+
+          // ۳. مدیریت نقش سامانه
+          const targetRoleName = roleName || "کاربر";
           const systemRole = await tx.systemRole.upsert({
             where: {
               name_systemId: {
-                name: roleName || "کاربر",
+                name: targetRoleName,
                 systemId: system.id,
               },
             },
-            update: {},
+            update: {
+              ...(access ? { accessLevel: access } : {}),
+            },
             create: {
-              name: roleName || "کاربر",
+              name: targetRoleName,
               systemId: system.id,
+              accessLevel: access || "",
             },
           });
 
-          // ۳. تعیین کاربر هدف
+          // ۴. تعیین کاربر هدف
           let user;
 
           if (isUserMode) {
@@ -131,7 +153,7 @@ export async function POST(req: Request) {
             systemModeCount++;
           }
 
-          // ۴. ثبت در ماتریس دسترسی
+          // ۵. ثبت در ماتریس دسترسی
           await tx.roleMatrix.create({
             data: {
               userId: user.id,
@@ -144,8 +166,8 @@ export async function POST(req: Request) {
         }
       },
       {
-        maxWait: 10_000,
-        timeout: 60_000,
+        maxWait: 15_000,
+        timeout: 90_000,
       },
     );
 

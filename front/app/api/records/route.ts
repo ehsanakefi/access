@@ -8,10 +8,11 @@ export async function GET(req: Request) {
 
     const pageParam = Number(searchParams.get("page") ?? 1);
     const pageSizeParam = Number(searchParams.get("pageSize") ?? 10);
+    const search = (searchParams.get("search") ?? "").trim();
+    const system = (searchParams.get("system") ?? "").trim();
 
     const page = Number.isInteger(pageParam) && pageParam > 0 ? pageParam : 1;
 
-    // اندازه صفحه را محدود می‌کنیم تا درخواست بیش از حد بزرگ نشود
     const pageSize =
       Number.isInteger(pageSizeParam) && pageSizeParam > 0
         ? Math.min(pageSizeParam, 100)
@@ -19,10 +20,57 @@ export async function GET(req: Request) {
 
     const skip = (page - 1) * pageSize;
 
-    const [total, list] = await prisma.$transaction([
-      prisma.roleMatrix.count(),
+    const where = {
+      ...(system
+        ? {
+            systemRole: {
+              is: {
+                system: {
+                  is: { name: system },
+                },
+              },
+            },
+          }
+        : {}),
+      ...(search
+        ? {
+            OR: [
+              { accessLevel: { contains: search } },
+              { user: { is: { fullName: { contains: search } } } },
+              { user: { is: { unit: { contains: search } } } },
+              { user: { is: { post: { contains: search } } } },
+              { systemRole: { is: { name: { contains: search } } } },
+              {
+                systemRole: {
+                  is: {
+                    system: {
+                      is: {
+                        name: { contains: search },
+                      },
+                    },
+                  },
+                },
+              },
+              {
+                systemRole: {
+                  is: {
+                    system: {
+                      is: {
+                        dataOwner: { contains: search },
+                      },
+                    },
+                  },
+                },
+              },
+            ],
+          }
+        : {}),
+    };
 
+    const [total, list] = await prisma.$transaction([
+      prisma.roleMatrix.count({ where }),
       prisma.roleMatrix.findMany({
+        where,
         skip,
         take: pageSize,
         include: {
@@ -42,7 +90,7 @@ export async function GET(req: Request) {
       name: item.user.fullName,
       initials: item.user.fullName
         .split(" ")
-        .map((n) => n[0])
+        .map((part) => part[0])
         .join("")
         .slice(0, 2),
       unit: item.user.unit,

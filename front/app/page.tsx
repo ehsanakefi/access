@@ -6,7 +6,7 @@ import { DataTable, RecordItem } from "@/components/DataTable";
 import AddEditModal from "@/components/AddEditModal";
 import ExcelUploadModal from "@/components/ExcelUploadModal";
 import { AccessDetailsModal } from "@/components/AccessDetailsModal";
-import SystemAccessModal from "./components/SystemAccessModal";
+import SystemAccessModal from "./components/ManageRoles";
 
 interface RecordsApiResponse {
   success: boolean;
