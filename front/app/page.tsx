@@ -69,6 +69,26 @@ export default function DashboardPage() {
   const [editingRecord, setEditingRecord] = useState<RecordItem | null>(null);
 
   const totalPages = Math.ceil(totalRecords / pageSize);
+  function formatRoleAccess(accessLevel?: string | null): string {
+    if (!accessLevel || !accessLevel.trim()) {
+      return "بدون دسترسی ثبت‌شده";
+    }
+
+    try {
+      const parsed = JSON.parse(accessLevel);
+      if (Array.isArray(parsed)) {
+        // اگر آرایه‌ای از عناوین دسترسی ذخیره شده باشد
+        return parsed.join(" ، ");
+      }
+      if (typeof parsed === "object" && parsed !== null) {
+        return Object.values(parsed).join(" ، ");
+      }
+    } catch {
+      // اگر رشته معمولی بود و JSON نبود
+    }
+
+    return accessLevel;
+  }
 
   // واکشی رکوردهای تب اول (پرسنل)
   const fetchRecords = useCallback(
@@ -145,16 +165,12 @@ export default function DashboardPage() {
 
   // لود دیتای تب دوم زمانی که کاربر روی آن کلیک می‌کند
   useEffect(() => {
-    if (activeTab === "systemRoles" && systemCatalog.length === 0) {
-      void fetchSystemCatalog();
-    }
-  }, [activeTab, systemCatalog.length, fetchSystemCatalog]);
+    void fetchSystemCatalog();
+  }, [fetchSystemCatalog]);
 
   const systemsList = useMemo(() => {
-    return Array.from(
-      new Set(records.map((record) => record.system).filter(Boolean)),
-    );
-  }, [records]);
+    return systemCatalog.map((s) => s.name).filter(Boolean);
+  }, [systemCatalog]);
 
   // تبدیل کاتالوگ درختی به سطرهای جدولی (سامانه | نقش سامانه | دسترسی سامانه)
   const systemRoleRows = useMemo<SystemRoleRow[]>(() => {
@@ -175,21 +191,15 @@ export default function DashboardPage() {
       }
 
       for (const role of roles) {
-        const permissions = (system.permissions ?? [])
-          .map((permission) => permission.title)
-          .filter(Boolean)
-          .join("، ");
-
-        const accessParts = [role.accessLevel?.trim(), permissions].filter(
-          Boolean,
-        );
+        // فقط دسترسی‌های متصل به این نقش نمایش داده شوند
+        const formattedAccess = formatRoleAccess(role.accessLevel);
 
         rows.push({
           id: `${system.id}-${role.id}`,
           systemId: system.id,
           systemName: system.name,
           roleName: role.name,
-          access: accessParts.join(" | ") || "بدون دسترسی ثبت‌شده",
+          access: formattedAccess,
         });
       }
     }
